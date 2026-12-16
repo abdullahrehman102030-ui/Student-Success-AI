@@ -1,82 +1,311 @@
 
 import streamlit as st
-from predict import predict_student_performance
 import pandas as pd
 import plotly.express as px
 import io
 
+from predict import predict_student_performance
+
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
 from reportlab.platypus import (
     SimpleDocTemplate,
     Paragraph,
     Spacer,
     Table,
-    TableStyle
+    TableStyle,
+    PageBreak
 )
 
 
-# --------------------------------------------------
+# ==================================================
 # 1. PAGE CONFIGURATION
-# --------------------------------------------------
+# ==================================================
 
 st.set_page_config(
     page_title="Student Success AI",
     page_icon="🎓",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
 
-# --------------------------------------------------
-# 2. APP TITLE
-# --------------------------------------------------
+# ==================================================
+# 2. CUSTOM DESIGN
+# ==================================================
 
-st.title("🎓 Student Success AI")
+st.markdown("""
+<style>
+
+/* --------------------------------
+   GLOBAL BACKGROUND AND SPACING
+-------------------------------- */
+
+.stApp {
+    background-color: #F5F7FC;
+}
+
+.block-container {
+    padding-top: 4.5rem;
+    padding-bottom: 3rem;
+    max-width: 1500px;
+}
+
+/* --------------------------------
+   TYPOGRAPHY
+-------------------------------- */
+
+h1, h2, h3, h4, h5 {
+    color: #172B4D !important;
+    font-family: 'Inter', sans-serif;
+    font-weight: 700 !important;
+}
+
+p, li {
+    color: #344054 !important;
+    font-family: 'Inter', sans-serif;
+    line-height: 1.6;
+}
+
+/* Captions */
+
+.stCaption,
+[data-testid="stCaptionContainer"] {
+    color: #52627A !important;
+}
+
+[data-testid="stCaptionContainer"] p {
+    color: #52627A !important;
+}
+
+/* Form labels */
+
+label,
+.stTextInput label,
+.stNumberInput label,
+.stSelectbox label,
+.stMultiSelect label {
+    color: #344054 !important;
+    font-weight: 500 !important;
+}
+
+/* --------------------------------
+   SIDEBAR
+-------------------------------- */
+
+section[data-testid="stSidebar"] {
+    background-color: #FFFFFF;
+    border-right: 1px solid #E1E7F0;
+}
+
+section[data-testid="stSidebar"] h1,
+section[data-testid="stSidebar"] h2,
+section[data-testid="stSidebar"] h3 {
+    color: #172B4D !important;
+}
+
+section[data-testid="stSidebar"] p,
+section[data-testid="stSidebar"] span {
+    color: #344054;
+}
+
+/* Sidebar information box: dark blue + cream text */
+
+section[data-testid="stSidebar"] div[data-testid="stAlert"] {
+    background-color: #243B63 !important;
+    border: 1px solid #243B63 !important;
+    border-radius: 10px;
+}
+
+section[data-testid="stSidebar"] div[data-testid="stAlert"] p,
+section[data-testid="stSidebar"] div[data-testid="stAlert"] span,
+section[data-testid="stSidebar"] div[data-testid="stAlert"] [data-testid="stMarkdownContainer"] {
+    color: #F5EBD8 !important;
+    font-weight: 500 !important;
+}
+
+/* --------------------------------
+   METRIC CARDS
+-------------------------------- */
+
+div[data-testid="stMetric"] {
+    background-color: #FFFFFF;
+    border: 1px solid #E1E7F0;
+    padding: 22px 20px;
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(23, 43, 77, 0.04);
+}
+
+div[data-testid="stMetricLabel"] {
+    color: #52627A !important;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+div[data-testid="stMetricValue"] {
+    color: #315CCB !important;
+    font-size: 28px;
+    font-weight: 700;
+}
+
+/* --------------------------------
+   BUTTONS — NAVY BLUE + CREAM
+-------------------------------- */
+
+.stButton > button,
+.stDownloadButton > button,
+.stFormSubmitButton > button {
+    background-color: #243B63;
+    color: #F5EBD8 !important;
+    border: 1px solid #243B63;
+    border-radius: 9px;
+    padding: 10px 18px;
+    font-weight: 600;
+    transition: 0.2s ease;
+}
+
+.stButton > button:hover,
+.stDownloadButton > button:hover,
+.stFormSubmitButton > button:hover {
+    background-color: #172B4D;
+    border-color: #172B4D;
+    color: #F5EBD8 !important;
+}
+
+/* --------------------------------
+   INPUT FIELDS
+-------------------------------- */
+
+.stTextInput input,
+.stNumberInput input,
+.stSelectbox div[data-baseweb="select"] {
+    border-radius: 8px;
+    color: #172B4D !important;
+    background-color: #FFFFFF;
+}
+
+.stTextInput input::placeholder {
+    color: #7A8498 !important;
+}
+
+/* --------------------------------
+   TABLES
+-------------------------------- */
+
+div[data-testid="stDataFrame"] {
+    border: 1px solid #E1E7F0;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+/* --------------------------------
+   FILE UPLOADER
+-------------------------------- */
+
+div[data-testid="stFileUploader"] {
+    background-color: #FFFFFF;
+    border: 1px dashed #A9BCE0;
+    border-radius: 12px;
+    padding: 15px;
+}
+
+/* --------------------------------
+   TABS
+-------------------------------- */
+
+button[data-baseweb="tab"] {
+    color: #52627A;
+    font-weight: 600;
+}
+
+button[data-baseweb="tab"][aria-selected="true"] {
+    color: #315CCB;
+}
+
+/* --------------------------------
+   FORMS AND CONTAINERS
+-------------------------------- */
+
+div[data-testid="stForm"] {
+    background-color: #FFFFFF;
+    border: 1px solid #E1E7F0;
+    border-radius: 14px;
+    padding: 22px;
+}
+
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    border-color: #E1E7F0;
+    border-radius: 14px;
+}
+
+/* --------------------------------
+   ALERTS — DARK BLUE + CREAM
+-------------------------------- */
+
+div[data-testid="stAlert"] {
+    background-color: #243B63 !important;
+    border: 1px solid #243B63 !important;
+    border-radius: 10px;
+}
+
+div[data-testid="stAlert"] p,
+div[data-testid="stAlert"] span,
+div[data-testid="stAlert"] [data-testid="stMarkdownContainer"] {
+    color: #F5EBD8 !important;
+}
+
+/* --------------------------------
+   DIVIDERS
+-------------------------------- */
+
+hr {
+    border-color: #E1E7F0;
+}
+
+/* --------------------------------
+   STREAMLIT CHROME
+-------------------------------- */
+
+#MainMenu {
+    visibility: hidden;
+}
+
+footer {
+    visibility: hidden;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
+# ==================================================
+# 3. APP HEADER
+# ==================================================
 
 st.markdown(
-    "An academic performance analysis and student "
-    "risk identification system."
+    '<div style="height: 12px;"></div>',
+    unsafe_allow_html=True
 )
 
-st.sidebar.title("Student Success AI")
+st.caption("ACADEMIC INTELLIGENCE PLATFORM")
 
-st.sidebar.info(
-    "Upload a student dataset to analyze academic "
-    "performance and identify students who may need support."
+st.title("Student Success AI")
+
+st.markdown(
+    "Transforming student data into meaningful "
+    "academic insights and actionable recommendations."
 )
 
-
-# --------------------------------------------------
-# 3. CSV FILE UPLOAD
-# --------------------------------------------------
-
-st.header("Upload Student Dataset")
-
-uploaded_file = st.file_uploader(
-    "Upload your student CSV file",
-    type=["csv"]
-)
-
-if uploaded_file is None:
-    st.info("Please upload a CSV file to continue.")
-    st.stop()
+st.divider()
 
 
-# --------------------------------------------------
-# 4. READ AND VALIDATE DATA
-# --------------------------------------------------
+# ==================================================
+# 4. REQUIRED DATASET COLUMNS
+# ==================================================
 
-try:
-    df = pd.read_csv(uploaded_file)
-
-except Exception as e:
-    st.error(f"Unable to read the CSV file: {e}")
-    st.stop()
-
-
-required_columns = [
+REQUIRED_COLUMNS = [
     "student_id",
     "name",
     "attendance",
@@ -87,29 +316,7 @@ required_columns = [
     "final_score"
 ]
 
-missing_columns = [
-    column for column in required_columns
-    if column not in df.columns
-]
-
-if missing_columns:
-    st.error(
-        f"Missing required columns: {', '.join(missing_columns)}"
-    )
-    st.stop()
-
-
-if df.empty:
-    st.error("The uploaded CSV file contains no student records.")
-    st.stop()
-
-
-# Clean student names
-df["name"] = df["name"].astype(str).str.strip()
-
-
-# Convert numerical columns
-numeric_columns = [
+NUMERIC_COLUMNS = [
     "attendance",
     "study_hours",
     "previous_score",
@@ -118,246 +325,52 @@ numeric_columns = [
     "final_score"
 ]
 
-for column in numeric_columns:
-    df[column] = pd.to_numeric(
-        df[column],
-        errors="coerce"
-    )
 
+# ==================================================
+# 5. RISK ANALYSIS FUNCTIONS
+# ==================================================
 
-# Check for missing or invalid values
-if df[required_columns].isnull().any().any():
-    st.error(
-        "Your dataset contains missing or invalid values. "
-        "Please correct them and upload the file again."
-    )
-    st.stop()
+def calculate_completion_rate(row):
 
+    total = row["total_assignments"]
 
-# Validate assignment values
-if (df["total_assignments"] <= 0).any():
-    st.error("Total assignments must be greater than zero.")
-    st.stop()
+    if total <= 0:
+        return 0
 
+    return (
+        row["assignments_completed"] / total
+    ) * 100
 
-if (
-    (df["assignments_completed"] < 0) |
-    (df["assignments_completed"] > df["total_assignments"])
-).any():
-    st.error(
-        "Assignments completed must be between zero "
-        "and total assignments."
-    )
-    st.stop()
-
-
-# Validate attendance and scores
-if (
-    (df["attendance"] < 0) |
-    (df["attendance"] > 100)
-).any():
-    st.error("Attendance must be between 0 and 100.")
-    st.stop()
-
-
-if (
-    (df["final_score"] < 0) |
-    (df["final_score"] > 100)
-).any():
-    st.error("Final scores must be between 0 and 100.")
-    st.stop()
-
-
-if (
-    (df["previous_score"] < 0) |
-    (df["previous_score"] > 100)
-).any():
-    st.error("Previous scores must be between 0 and 100.")
-    st.stop()
-
-
-# --------------------------------------------------
-# 5. ASSIGNMENT COMPLETION RATE
-# --------------------------------------------------
-
-df["completion_rate"] = (
-    df["assignments_completed"] /
-    df["total_assignments"]
-) * 100
-
-
-# --------------------------------------------------
-# 6. DASHBOARD METRICS
-# --------------------------------------------------
-
-st.header("Academic Performance Dashboard")
-
-total_students = len(df)
-
-average_score = df["final_score"].mean()
-
-average_attendance = df["attendance"].mean()
-
-total_completed = df["assignments_completed"].sum()
-
-total_assignments = df["total_assignments"].sum()
-
-average_completion = (
-    total_completed / total_assignments
-) * 100
-
-
-col1, col2, col3, col4 = st.columns(4)
-
-col1.metric(
-    "Total Students",
-    total_students
-)
-
-col2.metric(
-    "Average Score",
-    f"{average_score:.1f}%"
-)
-
-col3.metric(
-    "Average Attendance",
-    f"{average_attendance:.1f}%"
-)
-
-col4.metric(
-    "Assignment Completion",
-    f"{average_completion:.1f}%"
-)
-
-
-# --------------------------------------------------
-# 7. STUDENT PERFORMANCE CHART
-# --------------------------------------------------
-
-st.subheader("Student Performance")
-
-fig1 = px.bar(
-    df,
-    x="name",
-    y="final_score",
-    color="final_score",
-    title="Final Scores by Student",
-    labels={
-        "name": "Student",
-        "final_score": "Final Score"
-    }
-)
-
-st.plotly_chart(fig1, width="stretch")
-
-
-# --------------------------------------------------
-# 8. ATTENDANCE VS ACADEMIC PERFORMANCE
-# --------------------------------------------------
-
-st.subheader("Attendance vs Academic Performance")
-
-fig2 = px.scatter(
-    df,
-    x="attendance",
-    y="final_score",
-    color="name",
-    size="study_hours",
-    hover_name="name",
-    title="Attendance vs Final Score",
-    labels={
-        "attendance": "Attendance (%)",
-        "final_score": "Final Score"
-    }
-)
-
-st.plotly_chart(fig2, width="stretch")
-
-
-# --------------------------------------------------
-# 9. SCORE DISTRIBUTION
-# --------------------------------------------------
-
-st.subheader("Score Distribution")
-
-fig3 = px.histogram(
-    df,
-    x="final_score",
-    nbins=10,
-    title="Distribution of Student Scores",
-    labels={
-        "final_score": "Final Score"
-    }
-)
-
-st.plotly_chart(fig3, width="stretch")
-
-
-# --------------------------------------------------
-# 10. ACADEMIC RISK DETECTION
-# --------------------------------------------------
-
-st.header("Academic Risk Analysis")
-
-
-def identify_risk(row):
-
-    low_attendance = row["attendance"] < 75
-
-    low_score = row["final_score"] < 50
-
-    low_completion = row["completion_rate"] < 60
-
-    risk_count = sum([
-        low_attendance,
-        low_score,
-        low_completion
-    ])
-
-    if risk_count >= 2:
-        return "At Risk"
-
-    return "On Track"
-
-
-df["risk_status"] = df.apply(
-    identify_risk,
-    axis=1
-)
-
-
-# --------------------------------------------------
-# 11. RISK FACTOR IDENTIFICATION
-# --------------------------------------------------
 
 def identify_risk_factors(row):
 
     factors = []
 
     if row["attendance"] < 75:
-        factors.append("Low Attendance")
+        factors.append("Low attendance")
 
     if row["final_score"] < 50:
-        factors.append("Low Academic Score")
+        factors.append("Low final score")
 
     if row["completion_rate"] < 60:
-        factors.append("Low Assignment Completion")
+        factors.append("Low assignment completion")
 
-    if not factors:
-        factors.append("No major risk factors identified")
-
-    return ", ".join(factors)
+    return factors
 
 
-df["risk_factors"] = df.apply(
-    identify_risk_factors,
-    axis=1
-)
+def classify_risk(row):
 
+    conditions = [
+        row["attendance"] < 75,
+        row["final_score"] < 50,
+        row["completion_rate"] < 60
+    ]
 
-# --------------------------------------------------
-# 12. PERSONALIZED RECOMMENDATIONS
-# --------------------------------------------------
+    if sum(conditions) >= 2:
+        return "At Risk"
+
+    return "On Track"
+
 
 def generate_recommendations(row):
 
@@ -365,146 +378,70 @@ def generate_recommendations(row):
 
     if row["attendance"] < 75:
         recommendations.append(
-            "Improve class attendance and maintain "
-            "a consistent attendance routine."
+            "Improve class attendance and maintain a regular study routine."
         )
 
     if row["final_score"] < 50:
         recommendations.append(
-            "Focus on weak academic subjects and "
-            "schedule additional study sessions."
+            "Provide additional academic support and arrange subject-focused practice."
         )
 
     if row["completion_rate"] < 60:
         recommendations.append(
-            "Complete pending assignments and "
-            "follow a regular assignment schedule."
+            "Complete pending assignments and follow a weekly submission schedule."
         )
 
     if not recommendations:
         recommendations.append(
-            "Maintain current academic performance "
-            "and continue consistent study habits."
+            "Maintain current academic performance and continue consistent learning habits."
         )
 
     return recommendations
 
 
-df["recommendations"] = df.apply(
-    generate_recommendations,
-    axis=1
-)
+def prepare_dataset(data):
 
+    data = data.copy()
 
-# Refresh at-risk students after adding all new columns
-at_risk = df[
-    df["risk_status"] == "At Risk"
-].copy()
+    for column in NUMERIC_COLUMNS:
+        data[column] = pd.to_numeric(
+            data[column],
+            errors="coerce"
+        )
 
+    data = data.dropna(subset=REQUIRED_COLUMNS)
 
-# --------------------------------------------------
-# 13. STUDENT RISK DISTRIBUTION
-# --------------------------------------------------
+    if data.empty:
+        raise ValueError(
+            "The uploaded dataset does not contain valid student records."
+        )
 
-st.subheader("Student Risk Distribution")
-
-risk_counts = (
-    df["risk_status"]
-    .value_counts()
-    .reset_index()
-)
-
-risk_counts.columns = [
-    "Risk Status",
-    "Number of Students"
-]
-
-fig4 = px.pie(
-    risk_counts,
-    names="Risk Status",
-    values="Number of Students",
-    title="At-Risk vs On-Track Students",
-    hole=0.45
-)
-
-st.plotly_chart(fig4, width="stretch")
-
-
-# --------------------------------------------------
-# 14. STUDENTS REQUIRING ATTENTION
-# --------------------------------------------------
-
-st.subheader("Students Requiring Attention")
-
-if not at_risk.empty:
-
-    st.warning(
-        f"{len(at_risk)} student(s) identified as At Risk."
+    data["completion_rate"] = data.apply(
+        calculate_completion_rate,
+        axis=1
     )
 
-    st.dataframe(
-        at_risk[
-            [
-                "student_id",
-                "name",
-                "attendance",
-                "final_score",
-                "completion_rate",
-                "risk_status",
-                "risk_factors"
-            ]
-        ],
-        width="stretch"
+    data["risk_status"] = data.apply(
+        classify_risk,
+        axis=1
     )
 
-else:
-    st.success(
-        "No students are currently classified as At Risk."
+    data["risk_factors"] = data.apply(
+        identify_risk_factors,
+        axis=1
     )
 
-
-# --------------------------------------------------
-# 15. PERSONALIZED RECOMMENDATIONS
-# --------------------------------------------------
-
-st.header("Personalized Student Recommendations")
-
-recommendation_df = at_risk[
-    [
-        "student_id",
-        "name",
-        "risk_status",
-        "risk_factors"
-    ]
-].copy()
-
-
-recommendation_df["recommendations"] = at_risk[
-    "recommendations"
-].apply(
-    lambda items: "\n\n".join(
-        f"• {item}" for item in items
-    )
-)
-
-
-if not recommendation_df.empty:
-
-    st.dataframe(
-        recommendation_df,
-        width="stretch"
+    data["recommendations"] = data.apply(
+        generate_recommendations,
+        axis=1
     )
 
-else:
-    st.success(
-        "There are no at-risk students requiring "
-        "additional recommendations."
-    )
+    return data
 
 
-# --------------------------------------------------
-# 16. PDF REPORT GENERATION
-# --------------------------------------------------
+# ==================================================
+# 6. PDF REPORT GENERATION
+# ==================================================
 
 def generate_pdf_report(data):
 
@@ -513,529 +450,1291 @@ def generate_pdf_report(data):
     document = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        title="Student Report",
-        author="Student Success AI"
+        rightMargin=40,
+        leftMargin=40,
+        topMargin=40,
+        bottomMargin=40
     )
 
     styles = getSampleStyleSheet()
 
-    elements = []
+    title_style = ParagraphStyle(
+        "CustomTitle",
+        parent=styles["Title"],
+        fontSize=22,
+        textColor=colors.HexColor("#172B4D"),
+        spaceAfter=12
+    )
+
+    heading_style = ParagraphStyle(
+        "CustomHeading",
+        parent=styles["Heading2"],
+        fontSize=14,
+        textColor=colors.HexColor("#315CCB"),
+        spaceBefore=12,
+        spaceAfter=8
+    )
+
+    normal_style = ParagraphStyle(
+        "CustomNormal",
+        parent=styles["Normal"],
+        fontSize=9,
+        leading=13,
+        textColor=colors.HexColor("#344054")
+    )
+
+    story = []
+
+    story.append(
+        Paragraph("Student Success AI", title_style)
+    )
+
+    story.append(
+        Paragraph(
+            "Student Academic Performance Report",
+            normal_style
+        )
+    )
+
+    story.append(Spacer(1, 18))
 
     total_students = len(data)
+    average_score = data["final_score"].mean()
+    average_attendance = data["attendance"].mean()
+    average_completion = data["completion_rate"].mean()
 
-    avg_score = data["final_score"].mean()
+    at_risk_count = (
+        data["risk_status"] == "At Risk"
+    ).sum()
 
-    avg_attendance = data["attendance"].mean()
+    on_track_count = (
+        data["risk_status"] == "On Track"
+    ).sum()
 
-    completed = data["assignments_completed"].sum()
-
-    total = data["total_assignments"].sum()
-
-    completion = (completed / total) * 100
-
-    at_risk_count = len(
-        data[data["risk_status"] == "At Risk"]
+    story.append(
+        Paragraph("Performance Overview", heading_style)
     )
 
-    on_track_count = len(
-        data[data["risk_status"] == "On Track"]
-    )
-
-
-    # Report title
-    elements.append(
-        Paragraph(
-            "Student Success AI - Performance Report",
-            styles["Title"]
-        )
-    )
-
-    elements.append(Spacer(1, 20))
-
-
-    # Performance summary
-    elements.append(
-        Paragraph(
-            "Academic Performance Summary",
-            styles["Heading2"]
-        )
-    )
-
-    summary_data = [
+    overview_data = [
         ["Metric", "Value"],
         ["Total Students", str(total_students)],
-        ["Average Score", f"{avg_score:.1f}%"],
-        ["Average Attendance", f"{avg_attendance:.1f}%"],
-        ["Assignment Completion", f"{completion:.1f}%"],
-        ["At-Risk Students", str(at_risk_count)],
-        ["On-Track Students", str(on_track_count)]
+        ["Average Final Score", f"{average_score:.2f}"],
+        ["Average Attendance", f"{average_attendance:.2f}%"],
+        ["Average Assignment Completion", f"{average_completion:.2f}%"]
     ]
 
-    summary_table = Table(
-        summary_data,
-        colWidths=[3 * inch, 2 * inch]
+    overview_table = Table(
+        overview_data,
+        colWidths=[3.5 * inch, 2 * inch]
     )
 
-    summary_table.setStyle(
+    overview_table.setStyle(
         TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#3E6EE3")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-            ("PADDING", (0, 0), (-1, -1), 8),
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE")
+            ("BACKGROUND", (0, 0), (-1, 0),
+             colors.HexColor("#315CCB")),
+            ("TEXTCOLOR", (0, 0), (-1, 0),
+             colors.HexColor("#F5EBD8")),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("GRID", (0, 0), (-1, -1), 0.4,
+             colors.HexColor("#DCE3EF")),
+            ("BACKGROUND", (0, 1), (-1, -1),
+             colors.HexColor("#F5F7FC")),
+            ("TEXTCOLOR", (0, 1), (-1, -1),
+             colors.HexColor("#344054")),
+            ("PADDING", (0, 0), (-1, -1), 8)
         ])
     )
 
-    elements.append(summary_table)
+    story.append(overview_table)
+    story.append(Spacer(1, 20))
 
-    elements.append(Spacer(1, 25))
-
-
-    # At-risk student details
-    elements.append(
-        Paragraph(
-            "At-Risk Student Details",
-            styles["Heading2"]
-        )
+    story.append(
+        Paragraph("Academic Risk Analysis", heading_style)
     )
 
     risk_data = [
-        [
-            "Student ID",
-            "Name",
-            "Score",
-            "Attendance",
-            "Risk Factors"
-        ]
+        ["Risk Category", "Number of Students"],
+        ["At Risk", str(at_risk_count)],
+        ["On Track", str(on_track_count)]
     ]
-
-    for _, row in data[
-        data["risk_status"] == "At Risk"
-    ].iterrows():
-
-        risk_data.append([
-            str(row["student_id"]),
-            str(row["name"]),
-            f'{row["final_score"]:.1f}%',
-            f'{row["attendance"]:.1f}%',
-            row["risk_factors"]
-        ])
-
-
-    if len(risk_data) == 1:
-        risk_data.append([
-            "-", "No at-risk students", "-", "-", "-"
-        ])
-
 
     risk_table = Table(
         risk_data,
-        colWidths=[
-            0.8 * inch,
-            0.9 * inch,
-            0.7 * inch,
-            0.9 * inch,
-            2.2 * inch
-        ],
-        repeatRows=1
+        colWidths=[3.5 * inch, 2 * inch]
     )
 
     risk_table.setStyle(
         TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#3E6EE3")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-            ("PADDING", (0, 0), (-1, -1), 6),
-            ("VALIGN", (0, 0), (-1, -1), "TOP")
+            ("BACKGROUND", (0, 0), (-1, 0),
+             colors.HexColor("#315CCB")),
+            ("TEXTCOLOR", (0, 0), (-1, 0),
+             colors.HexColor("#F5EBD8")),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("GRID", (0, 0), (-1, -1), 0.4,
+             colors.HexColor("#DCE3EF")),
+            ("BACKGROUND", (0, 1), (-1, -1),
+             colors.HexColor("#F5F7FC")),
+            ("TEXTCOLOR", (0, 1), (-1, -1),
+             colors.HexColor("#344054")),
+            ("PADDING", (0, 0), (-1, -1), 8)
         ])
     )
 
-    elements.append(risk_table)
+    story.append(risk_table)
+    story.append(Spacer(1, 20))
 
-    elements.append(Spacer(1, 25))
+    story.append(
+        Paragraph("Students Requiring Attention", heading_style)
+    )
 
+    at_risk_students = data[
+        data["risk_status"] == "At Risk"
+    ]
 
-    # Personalized recommendations
-    elements.append(
+    at_risk_table_data = [
+        [
+            "Student ID",
+            "Name",
+            "Final Score",
+            "Attendance"
+        ]
+    ]
+
+    for _, row in at_risk_students.iterrows():
+
+        at_risk_table_data.append([
+            str(row["student_id"]),
+            str(row["name"]),
+            f'{row["final_score"]:.1f}',
+            f'{row["attendance"]:.1f}%'
+        ])
+
+    if len(at_risk_table_data) == 1:
+
+        at_risk_table_data.append([
+            "-",
+            "No at-risk students",
+            "-",
+            "-"
+        ])
+
+    at_risk_table = Table(
+        at_risk_table_data,
+        colWidths=[
+            1.1 * inch,
+            2.1 * inch,
+            1.1 * inch,
+            1.2 * inch
+        ],
+        repeatRows=1
+    )
+
+    at_risk_table.setStyle(
+        TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0),
+             colors.HexColor("#315CCB")),
+            ("TEXTCOLOR", (0, 0), (-1, 0),
+             colors.HexColor("#F5EBD8")),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("GRID", (0, 0), (-1, -1), 0.4,
+             colors.HexColor("#DCE3EF")),
+            ("BACKGROUND", (0, 1), (-1, -1),
+             colors.HexColor("#F5F7FC")),
+            ("TEXTCOLOR", (0, 1), (-1, -1),
+             colors.HexColor("#344054")),
+            ("PADDING", (0, 0), (-1, -1), 7)
+        ])
+    )
+
+    story.append(at_risk_table)
+    story.append(Spacer(1, 20))
+
+    story.append(
         Paragraph(
             "Personalized Recommendations",
-            styles["Heading2"]
+            heading_style
         )
     )
 
-    for _, row in data[
-        data["risk_status"] == "At Risk"
-    ].iterrows():
+    for _, row in at_risk_students.iterrows():
 
-        elements.append(
+        story.append(
             Paragraph(
-                str(row["name"]),
-                styles["Heading3"]
+                f'<b>{row["name"]} ({row["student_id"]})</b>',
+                normal_style
             )
         )
 
         for recommendation in row["recommendations"]:
 
-            elements.append(
+            story.append(
                 Paragraph(
-                    f"• {recommendation}",
-                    styles["BodyText"]
+                    f"&bull; {recommendation}",
+                    normal_style
                 )
             )
 
-            elements.append(Spacer(1, 5))
+        story.append(Spacer(1, 8))
 
+    if at_risk_students.empty:
 
-    if at_risk_count == 0:
-
-        elements.append(
+        story.append(
             Paragraph(
                 "No students are currently classified as At Risk.",
-                styles["BodyText"]
+                normal_style
             )
         )
 
-
-    document.build(elements)
+    document.build(story)
 
     buffer.seek(0)
 
     return buffer
 
 
-# --------------------------------------------------
-# 17. DOWNLOAD PDF REPORT
-# --------------------------------------------------
+# ==================================================
+# 7. SIDEBAR
+# ==================================================
 
-st.header("Download Performance Report")
+st.sidebar.caption("ACADEMIC INTELLIGENCE")
 
-pdf_file = generate_pdf_report(df)
+st.sidebar.subheader("Student Success AI")
 
-st.download_button(
-    label="📥 Download Student Report",
-    data=pdf_file,
-    file_name="Student_Report.pdf",
-    mime="application/pdf"
+st.sidebar.markdown(
+    "Your academic performance analytics workspace."
 )
 
+st.sidebar.divider()
 
-# --------------------------------------------------
-# 18. STUDENT SEARCH AND FILTER
-# --------------------------------------------------
-
-st.header("Student Search and Filter")
-
-search_name = st.text_input(
-    "Search student by name",
-    placeholder="Enter student name..."
+st.sidebar.info(
+    "Upload a student dataset to analyze academic "
+    "performance and identify students who may need support."
 )
 
-risk_filter = st.selectbox(
-    "Filter by academic status",
-    [
-        "All Students",
-        "At Risk",
-        "On Track"
-    ]
+uploaded_file = st.sidebar.file_uploader(
+    "Upload Student Dataset",
+    type=["csv"]
 )
 
-filtered_df = df.copy()
+st.sidebar.divider()
+
+st.sidebar.caption("Version 1.0 | Student Analytics")
 
 
-# Search by student name
-if search_name:
+# ==================================================
+# 8. DATASET PROCESSING
+# ==================================================
 
-    filtered_df = filtered_df[
-        filtered_df["name"].str.contains(
-            search_name,
-            case=False,
-            na=False
-        )
-    ]
+if uploaded_file is None:
+
+    st.info(
+        "Upload your student CSV dataset from the sidebar "
+        "to begin the academic performance analysis."
+    )
+
+    st.markdown("### Getting started")
+
+    st.write(
+        "Your dataset should contain the following columns:"
+    )
+
+    st.code(
+        "student_id, name, attendance, study_hours, "
+        "previous_score, assignments_completed, "
+        "total_assignments, final_score",
+        language="text"
+    )
+
+    st.markdown(
+        """
+        **Your dashboard will provide:**
+
+        - Academic performance overview
+        - Student risk identification
+        - Personalized recommendations
+        - Student-level analysis
+        - Downloadable PDF reports
+        - AI-based final grade prediction
+        """
+    )
+
+    st.stop()
 
 
-# Filter by academic risk status
-if risk_filter != "All Students":
+try:
 
-    filtered_df = filtered_df[
-        filtered_df["risk_status"] == risk_filter
-    ]
+    raw_data = pd.read_csv(uploaded_file)
 
+except Exception as error:
 
-st.dataframe(
-    filtered_df.drop(
-        columns=["recommendations"]
-    ),
-    width="stretch"
-)
+    st.error(f"Unable to read the uploaded CSV file: {error}")
 
-st.caption(
-    f"Showing {len(filtered_df)} of {len(df)} students."
-)
+    st.stop()
 
 
-# --------------------------------------------------
-# 19. MACHINE LEARNING - STUDENT PERFORMANCE PREDICTION
-# --------------------------------------------------
+missing_columns = [
+    column
+    for column in REQUIRED_COLUMNS
+    if column not in raw_data.columns
+]
 
-st.header("🤖 Student Performance Prediction")
+if missing_columns:
 
-st.write(
-    "Enter student information to estimate their final "
-    "Mathematics grade using our trained Random Forest model."
-)
+    st.error(
+        "Your dataset is missing the following required columns: "
+        + ", ".join(missing_columns)
+    )
 
-with st.form("prediction_form"):
+    st.stop()
 
-    col1, col2 = st.columns(2)
+
+try:
+
+    data = prepare_dataset(raw_data)
+
+except Exception as error:
+
+    st.error(f"Dataset processing error: {error}")
+
+    st.stop()
+
+
+if data.empty:
+
+    st.error("No valid student records were found.")
+
+    st.stop()
+
+
+# ==================================================
+# 9. DASHBOARD METRICS
+# ==================================================
+
+total_students = len(data)
+
+average_score = data["final_score"].mean()
+
+average_attendance = data["attendance"].mean()
+
+at_risk_count = (
+    data["risk_status"] == "At Risk"
+).sum()
+
+on_track_count = (
+    data["risk_status"] == "On Track"
+).sum()
+
+average_completion = data["completion_rate"].mean()
+
+
+# ==================================================
+# 10. NAVIGATION TABS
+# ==================================================
+
+overview_tab, insights_tab, explorer_tab, reports_tab, prediction_tab = st.tabs([
+    "Overview",
+    "Student Insights",
+    "Student Explorer",
+    "Reports",
+    "AI Prediction"
+])
+
+
+# ==================================================
+# 11. OVERVIEW TAB
+# ==================================================
+
+with overview_tab:
+
+    st.subheader("Performance Overview")
+
+    st.caption(
+        "A high-level view of student academic performance."
+    )
+
+    col1, col2, col3, col4 = st.columns(4)
 
     with col1:
-        school = st.selectbox(
-            "School",
-            ["GP", "MS"]
-        )
 
-        sex = st.selectbox(
-            "Sex",
-            ["F", "M"]
-        )
-
-        age = st.number_input(
-            "Age",
-            min_value=15,
-            max_value=22,
-            value=17
-        )
-
-        address = st.selectbox(
-            "Home Address",
-            ["U", "R"]
-        )
-
-        famsize = st.selectbox(
-            "Family Size",
-            ["LE3", "GT3"]
-        )
-
-        Pstatus = st.selectbox(
-            "Parents' Cohabitation Status",
-            ["T", "A"]
-        )
-
-        Medu = st.selectbox(
-            "Mother's Education",
-            [0, 1, 2, 3, 4]
-        )
-
-        Fedu = st.selectbox(
-            "Father's Education",
-            [0, 1, 2, 3, 4]
-        )
-
-        Mjob = st.selectbox(
-            "Mother's Job",
-            ["teacher", "health", "services", "at_home", "other"]
-        )
-
-        Fjob = st.selectbox(
-            "Father's Job",
-            ["teacher", "health", "services", "at_home", "other"]
-        )
-
-        reason = st.selectbox(
-            "Reason for Choosing School",
-            ["home", "reputation", "course", "other"]
-        )
-
-        guardian = st.selectbox(
-            "Guardian",
-            ["mother", "father", "other"]
-        )
-
-        traveltime = st.selectbox(
-            "Travel Time",
-            [1, 2, 3, 4]
-        )
-
-        studytime = st.selectbox(
-            "Weekly Study Time",
-            [1, 2, 3, 4]
-        )
-
-        failures = st.selectbox(
-            "Past Class Failures",
-            [0, 1, 2, 3]
-        )
-
-        schoolsup = st.selectbox(
-            "Extra Educational Support",
-            ["yes", "no"]
-        )
-
-        famsup = st.selectbox(
-            "Family Educational Support",
-            ["yes", "no"]
-        )
-
-        paid = st.selectbox(
-            "Extra Paid Classes",
-            ["yes", "no"]
+        st.metric(
+            "Total Students",
+            total_students
         )
 
     with col2:
 
-        activities = st.selectbox(
-            "Extracurricular Activities",
-            ["yes", "no"]
+        st.metric(
+            "Average Final Score",
+            f"{average_score:.1f}"
         )
 
-        nursery = st.selectbox(
-            "Attended Nursery School",
-            ["yes", "no"]
+    with col3:
+
+        st.metric(
+            "Average Attendance",
+            f"{average_attendance:.1f}%"
         )
 
-        higher = st.selectbox(
-            "Wants Higher Education",
-            ["yes", "no"]
+    with col4:
+
+        st.metric(
+            "Students At Risk",
+            at_risk_count
         )
 
-        internet = st.selectbox(
-            "Internet Access at Home",
-            ["yes", "no"]
+    st.divider()
+
+    st.subheader("Academic Performance Analytics")
+
+    chart_col1, chart_col2 = st.columns(2)
+
+    with chart_col1:
+
+        st.markdown("**Final Score Distribution**")
+
+        fig1 = px.histogram(
+            data,
+            x="final_score",
+            nbins=10,
+            color_discrete_sequence=["#3E6EE3"],
+            labels={
+                "final_score": "Final Score",
+                "count": "Number of Students"
+            }
         )
 
-        romantic = st.selectbox(
-            "In a Romantic Relationship",
-            ["yes", "no"]
+        fig1.update_layout(
+            template="plotly_white",
+            height=350,
+            margin=dict(l=20, r=20, t=20, b=20),
+            showlegend=False
         )
 
-        famrel = st.selectbox(
-            "Family Relationship Quality",
-            [1, 2, 3, 4, 5]
+        st.plotly_chart(
+            fig1,
+            use_container_width=True
         )
 
-        freetime = st.selectbox(
-            "Free Time",
-            [1, 2, 3, 4, 5]
+    with chart_col2:
+
+        st.markdown("**Attendance vs Academic Performance**")
+
+        fig2 = px.scatter(
+            data,
+            x="attendance",
+            y="final_score",
+            color="risk_status",
+            color_discrete_map={
+                "At Risk": "#E16B6B",
+                "On Track": "#3E6EE3"
+            },
+            hover_data=["name", "student_id"],
+            labels={
+                "attendance": "Attendance (%)",
+                "final_score": "Final Score",
+                "risk_status": "Academic Status"
+            }
         )
 
-        goout = st.selectbox(
-            "Going Out with Friends",
-            [1, 2, 3, 4, 5]
+        fig2.update_layout(
+            template="plotly_white",
+            height=350,
+            margin=dict(l=20, r=20, t=20, b=20)
         )
 
-        Dalc = st.selectbox(
-            "Workday Alcohol Consumption",
-            [1, 2, 3, 4, 5]
+        st.plotly_chart(
+            fig2,
+            use_container_width=True
         )
 
-        Walc = st.selectbox(
-            "Weekend Alcohol Consumption",
-            [1, 2, 3, 4, 5]
+    chart_col3, chart_col4 = st.columns(2)
+
+    with chart_col3:
+
+        st.markdown("**Assignment Completion Rate**")
+
+        fig3 = px.bar(
+            data,
+            x="name",
+            y="completion_rate",
+            color="risk_status",
+            color_discrete_map={
+                "At Risk": "#E16B6B",
+                "On Track": "#3E6EE3"
+            },
+            labels={
+                "name": "Student",
+                "completion_rate": "Completion Rate (%)",
+                "risk_status": "Academic Status"
+            }
         )
 
-        health = st.selectbox(
-            "Current Health",
-            [1, 2, 3, 4, 5]
+        fig3.update_layout(
+            template="plotly_white",
+            height=350,
+            margin=dict(l=20, r=20, t=20, b=20),
+            xaxis_tickangle=-35
         )
 
-        absences = st.number_input(
-            "School Absences",
-            min_value=0,
-            max_value=100,
-            value=2
+        st.plotly_chart(
+            fig3,
+            use_container_width=True
         )
 
-        G1 = st.number_input(
-            "First Period Grade (0-20)",
-            min_value=0,
-            max_value=20,
-            value=10
+    with chart_col4:
+
+        st.markdown("**Student Risk Distribution**")
+
+        risk_distribution = (
+            data["risk_status"]
+            .value_counts()
+            .reset_index()
         )
 
-        G2 = st.number_input(
-            "Second Period Grade (0-20)",
-            min_value=0,
-            max_value=20,
-            value=10
+        risk_distribution.columns = [
+            "risk_status",
+            "students"
+        ]
+
+        fig4 = px.pie(
+            risk_distribution,
+            names="risk_status",
+            values="students",
+            color="risk_status",
+            color_discrete_map={
+                "At Risk": "#E16B6B",
+                "On Track": "#3E6EE3"
+            },
+            hole=0.55
         )
 
-    submitted = st.form_submit_button(
-        "Predict Final Grade",
-        type="primary"
+        fig4.update_layout(
+            template="plotly_white",
+            height=350,
+            margin=dict(l=20, r=20, t=20, b=20)
+        )
+
+        st.plotly_chart(
+            fig4,
+            use_container_width=True
+        )
+
+    st.divider()
+
+    st.subheader("Recent Student Records")
+
+    st.dataframe(
+        data[
+            [
+                "student_id",
+                "name",
+                "attendance",
+                "final_score",
+                "completion_rate",
+                "risk_status"
+            ]
+        ].head(10),
+        use_container_width=True,
+        hide_index=True
     )
 
 
-if submitted:
+# ==================================================
+# 12. STUDENT INSIGHTS TAB
+# ==================================================
 
-    student_data = {
-        "school": school,
-        "sex": sex,
-        "age": age,
-        "address": address,
-        "famsize": famsize,
-        "Pstatus": Pstatus,
-        "Medu": Medu,
-        "Fedu": Fedu,
-        "Mjob": Mjob,
-        "Fjob": Fjob,
-        "reason": reason,
-        "guardian": guardian,
-        "traveltime": traveltime,
-        "studytime": studytime,
-        "failures": failures,
-        "schoolsup": schoolsup,
-        "famsup": famsup,
-        "paid": paid,
-        "activities": activities,
-        "nursery": nursery,
-        "higher": higher,
-        "internet": internet,
-        "romantic": romantic,
-        "famrel": famrel,
-        "freetime": freetime,
-        "goout": goout,
-        "Dalc": Dalc,
-        "Walc": Walc,
-        "health": health,
-        "absences": absences,
-        "G1": G1,
-        "G2": G2
-    }
+with insights_tab:
 
-    try:
+    st.subheader("Student Insights")
 
-        predicted_grade = predict_student_performance(
-            student_data
-        )
+    st.caption(
+        "Identify students who may need additional academic support."
+    )
 
-        st.subheader("Prediction Result")
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
 
         st.metric(
-            "Predicted Final Grade",
-            f"{predicted_grade}/20"
+            "Students At Risk",
+            at_risk_count
         )
 
-        if predicted_grade >= 10:
-            st.success(
-                "The model predicts a passing final grade."
+    with col2:
+
+        st.metric(
+            "Students On Track",
+            on_track_count
+        )
+
+    with col3:
+
+        st.metric(
+            "Average Completion",
+            f"{average_completion:.1f}%"
+        )
+
+    st.divider()
+
+    st.markdown("### Academic Risk Identification")
+
+    st.write(
+        "Students are classified as At Risk when at least "
+        "two of the following conditions are met:"
+    )
+
+    st.markdown(
+        """
+        - Attendance below 75%.
+        - Final score below 50.
+        - Assignment completion below 60%.
+        """
+    )
+
+    at_risk_students = data[
+        data["risk_status"] == "At Risk"
+    ]
+
+    if not at_risk_students.empty:
+
+        st.markdown("### Students Requiring Attention")
+
+        for _, student in at_risk_students.iterrows():
+
+            with st.container(border=True):
+
+                st.markdown(
+                    f"**{student['name']}** "
+                    f"({student['student_id']})"
+                )
+
+                st.caption("At Risk")
+
+                col1, col2, col3 = st.columns(3)
+
+                with col1:
+
+                    st.metric(
+                        "Final Score",
+                        f"{student['final_score']:.1f}"
+                    )
+
+                with col2:
+
+                    st.metric(
+                        "Attendance",
+                        f"{student['attendance']:.1f}%"
+                    )
+
+                with col3:
+
+                    st.metric(
+                        "Assignment Completion",
+                        f"{student['completion_rate']:.1f}%"
+                    )
+
+                st.markdown("**Identified Risk Factors**")
+
+                if student["risk_factors"]:
+
+                    for factor in student["risk_factors"]:
+
+                        st.markdown(f"- {factor}")
+
+                st.markdown("**Personalized Recommendations**")
+
+                for recommendation in student["recommendations"]:
+
+                    st.markdown(f"- {recommendation}")
+
+    else:
+
+        st.success(
+            "Excellent! No students are currently classified as At Risk."
+        )
+
+    st.divider()
+
+    st.markdown("### Students On Track")
+
+    on_track_students = data[
+        data["risk_status"] == "On Track"
+    ]
+
+    st.dataframe(
+        on_track_students[
+            [
+                "student_id",
+                "name",
+                "attendance",
+                "final_score",
+                "completion_rate"
+            ]
+        ],
+        use_container_width=True,
+        hide_index=True
+    )
+
+
+# ==================================================
+# 13. STUDENT EXPLORER TAB
+# ==================================================
+
+with explorer_tab:
+
+    st.subheader("Student Explorer")
+
+    st.caption(
+        "Search, filter, and review individual student records."
+    )
+
+    search_col, filter_col = st.columns([2, 1])
+
+    with search_col:
+
+        search_query = st.text_input(
+            "Search by Student Name or ID",
+            placeholder="Enter student name or ID..."
+        )
+
+    with filter_col:
+
+        selected_status = st.selectbox(
+            "Filter by Academic Status",
+            [
+                "All Students",
+                "At Risk",
+                "On Track"
+            ]
+        )
+
+    filtered_data = data.copy()
+
+    if search_query:
+
+        search_query = search_query.strip().lower()
+
+        filtered_data = filtered_data[
+            filtered_data["name"]
+            .astype(str)
+            .str.lower()
+            .str.contains(search_query, na=False)
+            |
+            filtered_data["student_id"]
+            .astype(str)
+            .str.lower()
+            .str.contains(search_query, na=False)
+        ]
+
+    if selected_status != "All Students":
+
+        filtered_data = filtered_data[
+            filtered_data["risk_status"] == selected_status
+        ]
+
+    st.markdown(
+        f"**{len(filtered_data)} student record(s) found**"
+    )
+
+    st.dataframe(
+        filtered_data[
+            [
+                "student_id",
+                "name",
+                "attendance",
+                "study_hours",
+                "previous_score",
+                "assignments_completed",
+                "total_assignments",
+                "completion_rate",
+                "final_score",
+                "risk_status"
+            ]
+        ],
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.divider()
+
+    st.markdown("### Individual Student Details")
+
+    if not filtered_data.empty:
+
+        student_options = filtered_data.apply(
+            lambda row: (
+                f"{row['name']} ({row['student_id']})"
+            ),
+            axis=1
+        ).tolist()
+
+        selected_student = st.selectbox(
+            "Select a Student",
+            student_options
+        )
+
+        selected_index = student_options.index(
+            selected_student
+        )
+
+        student = filtered_data.iloc[selected_index]
+
+        col1, col2, col3 = st.columns(3)
+
+        with col1:
+
+            st.metric(
+                "Final Score",
+                f"{student['final_score']:.1f}"
             )
+
+        with col2:
+
+            st.metric(
+                "Attendance",
+                f"{student['attendance']:.1f}%"
+            )
+
+        with col3:
+
+            st.metric(
+                "Assignment Completion",
+                f"{student['completion_rate']:.1f}%"
+            )
+
+        st.markdown(
+            f"**Academic Status:** {student['risk_status']}"
+        )
+
+        st.markdown("**Risk Factors**")
+
+        if student["risk_factors"]:
+
+            for factor in student["risk_factors"]:
+
+                st.write(f"- {factor}")
+
         else:
-            st.warning(
-                "The model predicts a grade below the passing threshold."
+
+            st.write("No major risk factors identified.")
+
+        st.markdown("**Recommendations**")
+
+        for recommendation in student["recommendations"]:
+
+            st.write(f"- {recommendation}")
+
+    else:
+
+        st.info("No student records match your search.")
+
+
+# ==================================================
+# 14. REPORTS TAB
+# ==================================================
+
+with reports_tab:
+
+    st.subheader("Performance Reports")
+
+    st.caption(
+        "Generate a downloadable PDF report from the uploaded dataset."
+    )
+
+    st.markdown("### Report Summary")
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    with col1:
+
+        st.metric(
+            "Total Students",
+            total_students
+        )
+
+    with col2:
+
+        st.metric(
+            "Average Score",
+            f"{average_score:.1f}"
+        )
+
+    with col3:
+
+        st.metric(
+            "Average Attendance",
+            f"{average_attendance:.1f}%"
+        )
+
+    with col4:
+
+        st.metric(
+            "Students At Risk",
+            at_risk_count
+        )
+
+    st.divider()
+
+    st.markdown("### Generate PDF Report")
+
+    st.write(
+        "The report includes the performance overview, "
+        "academic risk analysis, at-risk student records, "
+        "and personalized recommendations."
+    )
+
+    if st.button(
+        "Generate Performance Report",
+        use_container_width=False
+    ):
+
+        try:
+
+            pdf_file = generate_pdf_report(data)
+
+            st.download_button(
+                label="Download Performance Report",
+                data=pdf_file,
+                file_name="Student_Report.pdf",
+                mime="application/pdf"
             )
 
-        st.caption(
-            "This is an experimental model estimate, "
-            "not a guaranteed academic outcome."
+            st.success(
+                "Your performance report has been generated successfully."
+            )
+
+        except Exception as error:
+
+            st.error(
+                f"Unable to generate the PDF report: {error}"
+            )
+
+
+# ==================================================
+# 15. AI PREDICTION TAB
+# ==================================================
+
+with prediction_tab:
+
+    st.subheader("AI Student Performance Prediction")
+
+    st.caption(
+        "Estimate a student's final Mathematics grade "
+        "using the trained machine learning model."
+    )
+
+    st.info(
+        "This prediction uses the UCI Student Performance dataset. "
+        "The predicted grade is on a 0–20 scale and should be treated "
+        "as an experimental estimate, not a guaranteed result."
+    )
+
+    st.divider()
+
+    st.markdown("### Student Information")
+
+    with st.form("prediction_form"):
+
+        col1, col2, col3 = st.columns(3)
+
+        with col1:
+
+            school = st.selectbox(
+                "School",
+                ["GP", "MS"]
+            )
+
+            sex = st.selectbox(
+                "Gender",
+                ["F", "M"]
+            )
+
+            age = st.number_input(
+                "Age",
+                min_value=15,
+                max_value=22,
+                value=18
+            )
+
+            address = st.selectbox(
+                "Home Address Type",
+                ["U", "R"]
+            )
+
+            famsize = st.selectbox(
+                "Family Size",
+                ["LE3", "GT3"]
+            )
+
+            Pstatus = st.selectbox(
+                "Parents' Cohabitation Status",
+                ["T", "A"]
+            )
+
+            Medu = st.selectbox(
+                "Mother's Education",
+                [0, 1, 2, 3, 4]
+            )
+
+            Fedu = st.selectbox(
+                "Father's Education",
+                [0, 1, 2, 3, 4]
+            )
+
+            Mjob = st.selectbox(
+                "Mother's Job",
+                [
+                    "teacher",
+                    "health",
+                    "services",
+                    "at_home",
+                    "other"
+                ]
+            )
+
+            Fjob = st.selectbox(
+                "Father's Job",
+                [
+                    "teacher",
+                    "health",
+                    "services",
+                    "at_home",
+                    "other"
+                ]
+            )
+
+            reason = st.selectbox(
+                "Reason for Choosing School",
+                [
+                    "home",
+                    "reputation",
+                    "course",
+                    "other"
+                ]
+            )
+
+        with col2:
+
+            guardian = st.selectbox(
+                "Guardian",
+                [
+                    "mother",
+                    "father",
+                    "other"
+                ]
+            )
+
+            traveltime = st.selectbox(
+                "Travel Time",
+                [1, 2, 3, 4]
+            )
+
+            studytime = st.selectbox(
+                "Weekly Study Time",
+                [1, 2, 3, 4]
+            )
+
+            failures = st.selectbox(
+                "Past Class Failures",
+                [0, 1, 2, 3]
+            )
+
+            schoolsup = st.selectbox(
+                "Extra Educational Support",
+                ["yes", "no"]
+            )
+
+            famsup = st.selectbox(
+                "Family Educational Support",
+                ["yes", "no"]
+            )
+
+            paid = st.selectbox(
+                "Extra Paid Classes",
+                ["yes", "no"]
+            )
+
+            activities = st.selectbox(
+                "Extracurricular Activities",
+                ["yes", "no"]
+            )
+
+            nursery = st.selectbox(
+                "Attended Nursery School",
+                ["yes", "no"]
+            )
+
+            higher = st.selectbox(
+                "Wants Higher Education",
+                ["yes", "no"]
+            )
+
+            internet = st.selectbox(
+                "Internet Access at Home",
+                ["yes", "no"]
+            )
+
+        with col3:
+
+            romantic = st.selectbox(
+                "Romantic Relationship",
+                ["yes", "no"]
+            )
+
+            famrel = st.selectbox(
+                "Family Relationship Quality",
+                [1, 2, 3, 4, 5]
+            )
+
+            freetime = st.selectbox(
+                "Free Time After School",
+                [1, 2, 3, 4, 5]
+            )
+
+            goout = st.selectbox(
+                "Going Out with Friends",
+                [1, 2, 3, 4, 5]
+            )
+
+            Dalc = st.selectbox(
+                "Workday Alcohol Consumption",
+                [1, 2, 3, 4, 5]
+            )
+
+            Walc = st.selectbox(
+                "Weekend Alcohol Consumption",
+                [1, 2, 3, 4, 5]
+            )
+
+            health = st.selectbox(
+                "Current Health Status",
+                [1, 2, 3, 4, 5]
+            )
+
+            absences = st.number_input(
+                "Number of Absences",
+                min_value=0,
+                max_value=100,
+                value=0
+            )
+
+            G1 = st.number_input(
+                "First Period Grade (G1)",
+                min_value=0,
+                max_value=20,
+                value=10
+            )
+
+            G2 = st.number_input(
+                "Second Period Grade (G2)",
+                min_value=0,
+                max_value=20,
+                value=10
+            )
+
+        st.divider()
+
+        submitted = st.form_submit_button(
+            "Predict Student Performance",
+            use_container_width=True
         )
 
-    except Exception as e:
+    if submitted:
 
-        st.error(
-            f"Prediction failed: {e}"
-        )
+        student_data = {
+            "school": school,
+            "sex": sex,
+            "age": age,
+            "address": address,
+            "famsize": famsize,
+            "Pstatus": Pstatus,
+            "Medu": Medu,
+            "Fedu": Fedu,
+            "Mjob": Mjob,
+            "Fjob": Fjob,
+            "reason": reason,
+            "guardian": guardian,
+            "traveltime": traveltime,
+            "studytime": studytime,
+            "failures": failures,
+            "schoolsup": schoolsup,
+            "famsup": famsup,
+            "paid": paid,
+            "activities": activities,
+            "nursery": nursery,
+            "higher": higher,
+            "internet": internet,
+            "romantic": romantic,
+            "famrel": famrel,
+            "freetime": freetime,
+            "goout": goout,
+            "Dalc": Dalc,
+            "Walc": Walc,
+            "health": health,
+            "absences": absences,
+            "G1": G1,
+            "G2": G2
+        }
 
-# --------------------------------------------------
-# END OF STUDENT SUCCESS AI
-# --------------------------------------------------
+        try:
+
+            predicted_grade = predict_student_performance(
+                student_data
+            )
+
+            st.divider()
+
+            st.markdown("### Prediction Result")
+
+            result_col1, result_col2 = st.columns(2)
+
+            with result_col1:
+
+                st.metric(
+                    "Predicted Final Grade",
+                    f"{predicted_grade:.2f} / 20"
+                )
+
+            with result_col2:
+
+                if predicted_grade >= 10:
+
+                    st.success(
+                        "The predicted grade is at or above "
+                        "the passing threshold."
+                    )
+
+                else:
+
+                    # Subtle grey text on the light background
+
+                    st.markdown(
+                        "<p style='color: #667085 !important; "
+                        "font-weight: 500;'>"
+                        "The predicted grade is below the passing threshold."
+                        "</p>",
+                        unsafe_allow_html=True
+                    )
+
+            st.caption(
+                "This estimate is generated by a Random Forest model. "
+                "Its reliability depends on the training data and may "
+                "not generalize to students from different education systems."
+            )
+
+        except Exception as error:
+
+            st.error(
+                f"Prediction failed: {error}"
+            )
+
+
+# ==================================================
+# 16. FOOTER
+# ==================================================
+
+st.divider()
+
+st.caption(
+    "Student Success AI | Academic Intelligence Platform"
+)
